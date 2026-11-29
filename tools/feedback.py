@@ -7,6 +7,8 @@
   --file <경로> 로 다른 메모 파일을 지정할 수 있다.
 
 규칙: id, t, time, text는 절대 바꾸지 않는다. 파일을 통째로 다시 쓰지 말고 이 도구로만 고친다.
+참고 사진: 메모에 "참고 사진"이 붙어 있으면 사용자가 "이렇게 해 달라"며 보낸 예시다.
+  반영하기 전에 출력된 경로의 사진을 반드시 열어 보고, 그 모습(자막 모양·색·위치, 효과, 구도 등)에 맞춘다.
 """
 import argparse, json, os, sys
 from datetime import datetime, timezone, timedelta
@@ -30,6 +32,9 @@ if a.cmd == 'list':
         print(f'\n[{i["id"]}] {i["time"]} ({i["t"]}초)  {"✓ 반영됨" if i["status"] == "done" else "대기"}' + ('  ← 다시 요청됨' if i.get('reopened') and i['status'] != 'done' else ''))
         print('  메모: ' + i['text'].replace('\n', '\n        '))
         if i.get('caption'): print('  그 시점 자막: ' + i['caption'])
+        for r in i.get('refs') or []:
+            rp = (f.parent / r).resolve()
+            print('  참고 사진(이렇게 해 달라는 예시, 열어 볼 것): ' + str(rp) + ('' if rp.exists() else '  ← 파일 없음'))
         if i.get('reply'): print('  이전 답: ' + i['reply'])
     sys.exit()
 if not a.id or not a.reply: sys.exit('id와 답글이 필요합니다')
