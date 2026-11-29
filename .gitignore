@@ -15,3 +15,10 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# reference videos, drafts (personal footage), system fonts copied locally
+references/*
+!references/.gitkeep
+drafts/*
+!drafts/.gitkeep
+assets/fonts/*.ttf
