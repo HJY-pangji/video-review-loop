@@ -22,3 +22,10 @@ references/*
 drafts/*
 !drafts/.gitkeep
 assets/fonts/*.ttf
+
+node_modules/
+
+# API keys (never commit)
+.env
+.env.*
+!.env.example

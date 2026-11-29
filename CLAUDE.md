@@ -26,3 +26,18 @@
 - 사용자가 준 링크만, 한 번에 하나씩 받는다.
 - 분석용이므로 720p 이하: `yt-dlp -f "bv*[height<=720]+ba/b[height<=720]" -o "references/%(title).60s.%(ext)s" <링크>`
 - 로그인 정보(쿠키, 계정, 브라우저 쿠키 옵션)를 연결하지 않는다.
+
+## 완성본 폴더
+
+- 완성본·캡처·테스트 렌더링은 모두 `out/` 한 곳에 둔다 (엔진 `reviewloop/paths.py` 기준). `output/` 폴더는 만들지 않는다.
+- Remotion 렌더링: `remotion/` 폴더에서 `npm run render` → `out/remotion/`.
+
+## 새 도구 사용 규칙 (Agent Reach·Claude SEO·real-sfx·Remotion·브라우저 MCP)
+
+- 로그인 연결 금지: Agent Reach에 레딧·X·인스타·페이스북·샤오훙수 등 계정 로그인·쿠키를 연결하지 않는다. 로그인 없이 되는 범위(유튜브 자막·깃허브·웹페이지)만 쓴다. Claude SEO도 구글 API 키 연결 없이 쓴다.
+- 브라우저 자동화(Playwright MCP·Chrome DevTools MCP·agent-browser)는 내 크롬 프로필·저장된 비밀번호·쿠키 없이 깨끗한 별도 브라우저로만 실행한다.
+- 결제·주문·회원가입 등 되돌릴 수 없는 동작은 내 확인 후에만 한다.
+- 설치는 GitHub 원본 저장소·공식 배포처에서만. PyPI의 `agent-reach`는 원본이 아니므로 쓰지 않는다.
+- 효과음·음원은 쓰기 전에 출처와 라이선스(상업 사용 가능 여부, 출처 표기 필요 여부)를 확인하고 `assets/sfx/SOURCES.md`에 기록한다. uisfx(real-sfx 동봉)는 CC0.
+- Remotion은 개인 채널용으로만 쓴다. 직원 4명 이상 영리 회사는 유료 Company License 대상이라, 회사 영상에 쓰려면 먼저 라이선스를 확인한다.
+- SEO 진단 결과는 보고만 하고, 사이트 수정은 별도 승인 후 진행한다.
