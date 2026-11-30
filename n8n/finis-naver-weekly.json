@@ -1,0 +1,130 @@
+{
+  "id": "w2Fow3NDQzCNqHcL",
+  "name": "FINIS 네이버 주간 모니터링",
+  "active": false,
+  "settings": { "timezone": "Asia/Seoul", "executionOrder": "v1" },
+  "nodes": [
+    {
+      "id": "a0",
+      "name": "직접 실행 (테스트)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, -200],
+      "parameters": {}
+    },
+    {
+      "id": "a1",
+      "name": "매주 월요일 10시",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "parameters": { "rule": { "interval": [ { "field": "cronExpression", "expression": "0 10 * * 1" } ] } }
+    },
+    {
+      "id": "a2",
+      "name": "n8n 켜질 때",
+      "type": "n8n-nodes-base.n8nTrigger",
+      "typeVersion": 1,
+      "position": [0, 200],
+      "parameters": { "events": ["init"] }
+    },
+    {
+      "id": "a3",
+      "name": "놓친 실행 확인",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 200],
+      "parameters": {
+        "jsCode": "// 가장 최근 '월요일 10시(한국 시간)'에 실행 기록이 없으면 지금 한 번 실행한다.\nconst s = $getWorkflowStaticData('global');\nconst KST = 9 * 3600e3, DAY = 864e5;\nconst k = new Date(Date.now() + KST);\nconst back = (k.getUTCDay() + 6) % 7;\nlet due = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() - back, 10) - KST;\nif (Date.now() < due) due -= 7 * DAY;\nif (s.lastRun && new Date(s.lastRun).getTime() >= due) return [];\nreturn [{ json: { source: 'missed', due: new Date(due).toISOString() } }];"
+      }
+    },
+    {
+      "id": "a4",
+      "name": "검색어 목록",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 100],
+      "parameters": {
+        "jsCode": "// 검색어는 여기서 고치세요.\nconst queries = ['FINIS', '피니스 수영'];\nconst types = ['blog', 'cafearticle'];\nconst out = [];\nfor (const q of queries) for (const t of types) out.push({ json: { query: q, type: t } });\nreturn out;"
+      }
+    },
+    {
+      "id": "a5",
+      "name": "네이버 검색",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 100],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://naverapihub.apigw.ntruss.com/search/v1/{{ $json.type }}",
+        "sendQuery": true,
+        "queryParameters": { "parameters": [
+          { "name": "query", "value": "={{ $json.query }}" },
+          { "name": "display", "value": "100" },
+          { "name": "sort", "value": "date" }
+        ] },
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [
+          { "name": "X-NCP-APIGW-API-KEY-ID", "value": "={{ $env.NAVER_CLIENT_ID }}" },
+          { "name": "X-NCP-APIGW-API-KEY", "value": "={{ $env.NAVER_CLIENT_SECRET }}" }
+        ] },
+        "options": {}
+      }
+    },
+    {
+      "id": "a6",
+      "name": "최근 7일 정리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 100],
+      "parameters": {
+        "jsCode": "// 블로그는 작성일(postdate)로 최근 7일만 남긴다.\n// 카페글은 API가 날짜를 주지 않아 최신순 100건을 그대로 넣고 날짜 칸에 표시한다.\nconst req = $('검색어 목록').all();\nconst KST = 9 * 3600e3;\nconst cutoff = new Date(Date.now() + KST - 7 * 864e5).toISOString().slice(0, 10).replace(/-/g, '');\nconst clean = (t) => (t || '').replace(/<\\/?b>/g, '').replace(/&quot;/g, '\"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, \"'\");\nconst seen = new Set();\nconst rows = [];\n$input.all().forEach((res, i) => {\n  const { query, type } = req[i].json;\n  for (const it of res.json.items || []) {\n    if (type === 'blog' && (it.postdate || '') < cutoff) continue;\n    if (seen.has(it.link)) continue;\n    seen.add(it.link);\n    rows.push({ json: {\n      구분: type === 'blog' ? '블로그' : '카페',\n      검색어: query,\n      제목: clean(it.title),\n      작성자: it.bloggername || it.cafename || '',\n      날짜: it.postdate || '(카페: 날짜 미제공)',\n      링크: it.link,\n      요약: clean(it.description),\n    } });\n  }\n});\nif (!rows.length) rows.push({ json: { 구분: '', 검색어: '',제목: '최근 7일 결과 없음', 작성자: '', 날짜: '', 링크: '', 요약: '' } });\nreturn rows;"
+      }
+    },
+    {
+      "id": "a7",
+      "name": "엑셀로 변환",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [1100, 100],
+      "parameters": {
+        "operation": "xlsx",
+        "options": { "fileName": "={{ 'FINIS_네이버_' + $now.setZone('Asia/Seoul').toFormat('yyyy-MM-dd') + '.xlsx' }}", "sheetName": "FINIS" }
+      }
+    },
+    {
+      "id": "a8",
+      "name": "엑셀 저장",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [1320, 100],
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $env.N8N_RESTRICT_FILE_ACCESS_TO + '\\\\FINIS_네이버_' + $now.setZone('Asia/Seoul').toFormat('yyyy-MM-dd') + '.xlsx' }}",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "a9",
+      "name": "실행 기록",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, 100],
+      "parameters": {
+        "jsCode": "// 놓친 실행 확인용: 마지막 성공 시각 저장 (활성화된 상태에서만 저장됨)\n$getWorkflowStaticData('global').lastRun = new Date().toISOString();\nreturn $input.all();"
+      }
+    }
+  ],
+  "connections": {
+    "직접 실행 (테스트)": { "main": [[{ "node": "검색어 목록", "type": "main", "index": 0 }]] },
+    "매주 월요일 10시": { "main": [[{ "node": "검색어 목록", "type": "main", "index": 0 }]] },
+    "n8n 켜질 때": { "main": [[{ "node": "놓친 실행 확인", "type": "main", "index": 0 }]] },
+    "놓친 실행 확인": { "main": [[{ "node": "검색어 목록", "type": "main", "index": 0 }]] },
+    "검색어 목록": { "main": [[{ "node": "네이버 검색", "type": "main", "index": 0 }]] },
+    "네이버 검색": { "main": [[{ "node": "최근 7일 정리", "type": "main", "index": 0 }]] },
+    "최근 7일 정리": { "main": [[{ "node": "엑셀로 변환", "type": "main", "index": 0 }]] },
+    "엑셀로 변환": { "main": [[{ "node": "엑셀 저장", "type": "main", "index": 0 }]] },
+    "엑셀 저장": { "main": [[{ "node": "실행 기록", "type": "main", "index": 0 }]] }
+  }
+}
